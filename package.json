@@ -1,0 +1,16 @@
+{
+    "name": "og-extensions",
+    "private": true,
+    "type": "module",
+    "workspaces": [
+        "packages/*"
+    ],
+    "scripts": {
+        "build": "npm run build --workspaces"
+    },
+    "devDependencies": {
+        "@openglobus/og": "1.0.0-rc.50",
+        "typescript": "^5.8.3",
+        "vite": "^8.3.5"
+    }
+}

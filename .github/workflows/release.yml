@@ -1,0 +1,39 @@
+name: Release
+
+# The release tag is <package folder>@<version>, e.g. hello@1.0.0: it publishes packages/hello
+on:
+    release:
+        types: [published]
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  registry-url: https://registry.npmjs.org
+            - run: npm install
+            - name: Publish
+              shell: bash
+              env:
+                  TAG: ${{ github.event.release.tag_name }}
+                  NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+              run: |
+                  DIR="packages/${TAG%@*}"
+                  VERSION="${TAG##*@}"
+                  if [ ! -f "$DIR/package.json" ]; then
+                      echo "No $DIR/package.json"
+                      exit 1
+                  fi
+                  if [ "$(node -p "require('./$DIR/package.json').version")" != "$VERSION" ]; then
+                      echo "$DIR/package.json version isn't $VERSION"
+                      exit 1
+                  fi
+                  npm run build -w "$DIR"
+                  if [[ "$VERSION" == *"-"* ]]; then
+                      npm publish -w "$DIR" --access public --tag next
+                  else
+                      npm publish -w "$DIR" --access public
+                  fi
