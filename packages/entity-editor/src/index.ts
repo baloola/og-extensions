@@ -16,6 +16,8 @@ export * from "./object3dManager/Object3dManager";
  * import entityEditor from "@openglobus/ext-entity-editor";
  *
  * const globe = new Globe({ target: "map", extensions: [entityEditor] });
+ *
+ * const renderer = new Renderer("frame", { extensions: [entityEditor] });
  */
 export default defineExtension<EntityEditor>({
     id: "og.entity-editor",
@@ -23,11 +25,12 @@ export default defineExtension<EntityEditor>({
     og: __OG_RANGE__,
     extensionApi: "^1",
     activate(host) {
-        if (!host.globe) {
-            throw new Error("og.entity-editor needs a Globe");
-        }
         const control = new EntityEditor();
-        host.globe.planet.addControl(control);
+        if (host.globe) {
+            host.globe.planet.addControl(control);
+        } else {
+            host.renderer.addControl(control);
+        }
         return control;
     },
     deactivate(host) {

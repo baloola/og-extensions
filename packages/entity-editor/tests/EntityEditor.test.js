@@ -274,3 +274,15 @@ test("removal takes away the dialog and the camera lock", () => {
     expect(renderer.controls.EntityEditor).toBeUndefined();
     expect(renderer.controls.CameraLock).toBeUndefined();
 });
+
+test("the extension adds the editor to a renderer without a globe", async () => {
+    globalThis.__VERSION__ = "0.0.0";
+    globalThis.__OG_RANGE__ = "*";
+    const { default: extension } = await import("../src/index");
+    const renderer = createRendererStub();
+
+    const editor = extension.activate({ globe: null, renderer });
+
+    expect(editor).toBeInstanceOf(EntityEditor);
+    expect(renderer.controls.EntityEditor).toBe(editor);
+});

@@ -14,6 +14,8 @@ const globe = new Globe({ target: "map", extensions: [entityEditor] });
 await globe.extensions.remove("og.entity-editor");
 ```
 
+A renderer without a globe takes it too: `new Renderer("frame", { extensions: [entityEditor] })`.
+
 Or at runtime:
 
 ```js
