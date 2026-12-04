@@ -1,0 +1,58 @@
+.og-lighing {
+    position: relative;
+    padding: 12px;
+    height: calc(100% - 30px);
+    color: var(--grey6);
+}
+
+.og-lighing .og-option {
+    width: 100%;
+    position: relative;
+    display: inline-block;
+    flex-direction: row;
+    padding-bottom: 7px;
+    text-overflow: ellipsis;
+    align-items: center;
+    justify-content: left;
+}
+
+.og-lighing .og-layers {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
+.og-lighing .og-caption {
+    position: relative;
+}
+
+.og-lighing .og-lighting-emptyline {
+    width: 100%;
+    padding: 3px;
+}
+
+.og-lighing .og-slider {
+    width: 100%;
+}
+
+.og-lighing .og-slider .og-slider-label,
+.og-lighing .og-color-label {
+    width: 100px;
+    font-size: 12px;
+}
+
+.og-lighing .og-color {
+    padding-right: 10px;
+}
+
+.og-lighing #layers,
+.og-lighing #toneMapping {
+    font-family: monospace;
+    padding: 2px;
+    margin-left: 21px;
+    width: 200px;
+}
+
+.og-lighing .og-simpleskybackground {
+    display: flex;
+}

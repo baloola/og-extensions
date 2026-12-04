@@ -1,0 +1,37 @@
+.og-atmosphere.og-options-container {
+    position: relative;
+    padding: 12px;
+    height: calc(100% - 30px);
+    color: var(--grey6);
+}
+
+.og-atmosphere .og-option {
+    width: 100%;
+    position: relative;
+    display: inline-block;
+    flex-direction: row;
+    padding-bottom: 7px;
+    text-overflow: ellipsis;
+    align-items: center;
+    justify-content: left;
+}
+
+.og-atmosphere .og-slider {
+    width: 100%;
+}
+
+.og-atmosphere .og-emptyline-2 {
+    width: 100%;
+    padding: 5px;
+}
+
+.og-atmosphere.og-options-container .og-slider-label {
+    width: 300px;
+    overflow: hidden;
+    height: 20px;
+    font-size: 12px;
+}
+
+.og-atmosphere.og-options-container .og-slider input {
+    width: 87px;
+}

@@ -13,6 +13,8 @@ Extensions maintained by the OpenGlobus team. Each package in `packages/` is a s
 | [@openglobus/ext-drag-and-drop](packages/drag-and-drop) | Adds models, images and GeoTIFF files dropped on the globe |
 | [@openglobus/ext-entity-editor](packages/entity-editor) | Entity editor with the gizmo and 3D object manager |
 | [@openglobus/ext-entity-tree](packages/entity-tree) | Tree of entities, selects them in the entity editor |
+| [@openglobus/ext-lighting](packages/lighting) | Dialog with the sun, atmosphere, tone mapping and layer lighting settings |
+| [@openglobus/ext-atmosphere-config](packages/atmosphere-config) | Dialog with the atmosphere scattering parameters |
 
 All extensions, official and community, are listed in [openglobus/extensions-catalog](https://github.com/openglobus/extensions-catalog).
 
