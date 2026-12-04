@@ -15,6 +15,7 @@ Extensions maintained by the OpenGlobus team. Each package in `packages/` is a s
 | [@openglobus/ext-entity-tree](packages/entity-tree) | Tree of entities, selects them in the entity editor |
 | [@openglobus/ext-lighting](packages/lighting) | Dialog with the sun, atmosphere, tone mapping and layer lighting settings |
 | [@openglobus/ext-atmosphere-config](packages/atmosphere-config) | Dialog with the atmosphere scattering parameters |
+| [@openglobus/ext-visible-extent](packages/visible-extent) | Draws a layer only inside the given extent, clipped in the segment shader |
 
 All extensions, official and community, are listed in [openglobus/extensions-catalog](https://github.com/openglobus/extensions-catalog).
 
