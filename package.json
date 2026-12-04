@@ -6,11 +6,14 @@
         "packages/*"
     ],
     "scripts": {
-        "build": "npm run build --workspaces"
+        "build": "npm run build --workspaces",
+        "test": "vitest run"
     },
     "devDependencies": {
         "@openglobus/og": "1.0.0-rc.50",
+        "jsdom": "^26.1.0",
         "typescript": "^5.8.3",
-        "vite": "^8.3.5"
+        "vite": "^8.3.5",
+        "vitest": "^4.1.12"
     }
 }

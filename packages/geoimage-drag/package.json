@@ -1,0 +1,31 @@
+{
+    "name": "@openglobus/ext-geoimage-drag",
+    "version": "1.0.0",
+    "description": "OpenGlobus extension: drag the corners of geo image layers on the globe",
+    "type": "module",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/openglobus/og-extensions.git",
+        "directory": "packages/geoimage-drag"
+    },
+    "keywords": [
+        "openglobus-extension"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist/"
+    ],
+    "sideEffects": false,
+    "scripts": {
+        "build": "vite build && tsc --emitDeclarationOnly"
+    },
+    "peerDependencies": {
+        "@openglobus/og": "^1.0.0-rc.50"
+    }
+}

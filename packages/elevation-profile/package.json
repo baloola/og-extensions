@@ -1,0 +1,31 @@
+{
+    "name": "@openglobus/ext-elevation-profile",
+    "version": "1.0.0",
+    "description": "Elevation profile extension for OpenGlobus: profile of a track over the terrain",
+    "type": "module",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/openglobus/og-extensions.git",
+        "directory": "packages/elevation-profile"
+    },
+    "keywords": [
+        "openglobus-extension"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist/"
+    ],
+    "sideEffects": false,
+    "scripts": {
+        "build": "vite build && tsc --emitDeclarationOnly"
+    },
+    "peerDependencies": {
+        "@openglobus/og": "^1.0.0-rc.50"
+    }
+}

@@ -1,0 +1,31 @@
+{
+    "name": "@openglobus/ext-entity-editor",
+    "version": "1.0.0",
+    "description": "Entity editor extension for OpenGlobus: entity properties dialog with the gizmo, entity tree and 3D object manager",
+    "type": "module",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/openglobus/og-extensions.git",
+        "directory": "packages/entity-editor"
+    },
+    "keywords": [
+        "openglobus-extension"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist/"
+    ],
+    "sideEffects": false,
+    "scripts": {
+        "build": "vite build && tsc --emitDeclarationOnly"
+    },
+    "peerDependencies": {
+        "@openglobus/og": "^1.0.0-rc.50"
+    }
+}
