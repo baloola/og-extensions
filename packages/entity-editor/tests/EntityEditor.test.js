@@ -138,6 +138,18 @@ test("selecting an entity opens the dialog and shows every gizmo layer", () => {
     expect(editor._scene._moveLayer.getVisibility()).toBe(false);
 });
 
+test("a shown dialog stays open when the entity is unselected", () => {
+    const { editor } = setup();
+    const entity = new Entity({ name: "probe", cartesian: new Vec3(0, 0, 0) });
+    attachEntity(entity);
+
+    editor.show();
+    editor.selectEntity(entity);
+    editor.unselectEntity();
+
+    expect(editor._dialog.getVisibility()).toBe(true);
+});
+
 test("the scale field drives a selected billboard and label, not the entity", () => {
     const { editor } = setup();
     const entity = new Entity({

@@ -69,6 +69,12 @@ export class EntityEditor extends EntityGizmo {
         }
     };
 
+    /** Shows the dialog, it stays open when nothing is selected. */
+    public show(): void {
+        this._visibility = true;
+        this._dialog.show();
+    }
+
     public positionDialogLeftOf(anchor: ui.Dialog<unknown>): void {
         this._dialog.positionNearElementOnFirstOpen(anchor.el);
     }

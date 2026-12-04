@@ -1,7 +1,9 @@
-import { Control, Entity, ui, type IControlParams } from "@openglobus/og";
+import { Control, Entity, EntityGizmo, ui, type IControlParams } from "@openglobus/og";
 import { EntityTreeView } from "./EntityTreeView";
-import { EntityEditor } from "../entityEditor/EntityEditor";
-import { addStyle, releaseStyle } from "../style";
+import { addStyle, releaseStyle } from "./style";
+
+/** The entity editor of og.entity-editor, or any EntityGizmo. */
+export type ITreeEntityEditor = EntityGizmo & { positionDialogLeftOf?(dialog: ui.Dialog<null>): void };
 
 export interface IEntityTreeParams extends IControlParams {
     entities?: Entity[];
@@ -11,7 +13,7 @@ export interface IEntityTreeParams extends IControlParams {
     width?: number;
     maxHeight?: number;
     expandedByDefault?: boolean;
-    entityEditor?: EntityEditor;
+    entityEditor?: ITreeEntityEditor;
     visibility?: boolean;
 }
 
@@ -34,8 +36,9 @@ export class EntityTree extends Control {
     protected _expandedEntityIds: Set<number>;
     protected _expandedByDefault: boolean;
     protected _$tree: HTMLElement | null;
-    protected _entityEditor: EntityEditor | null;
+    protected _entityEditor: ITreeEntityEditor | null;
     protected _visibility: boolean;
+    protected _editorBound = false;
 
     constructor(options: IEntityTreeParams = {}) {
         super({
@@ -235,26 +238,28 @@ export class EntityTree extends Control {
         this._resolveEntityEditor();
         if (this._entityEditor) {
             this._entityEditor.selectEntity(entity);
-            this._entityEditor.positionDialogLeftOf(this._dialog);
+            this._entityEditor.positionDialogLeftOf?.(this._dialog);
         }
     };
 
     protected _resolveEntityEditor(): void {
         if (!this._entityEditor && this.renderer) {
             const control = this.renderer.controls.EntityEditor;
-            if (control instanceof EntityEditor) {
+            if (control instanceof EntityGizmo) {
                 this._entityEditor = control;
             }
         }
 
-        if (this._entityEditor) {
+        if (this._entityEditor && !this._editorBound) {
+            this._editorBound = true;
             this._entityEditor.events.on("select", this._onEditorSelectionChange);
             this._entityEditor.events.on("unselect", this._onEditorSelectionChange);
         }
     }
 
     protected _unbindEntityEditor(): void {
-        if (this._entityEditor) {
+        if (this._entityEditor && this._editorBound) {
+            this._editorBound = false;
             this._entityEditor.events.off("select", this._onEditorSelectionChange);
             this._entityEditor.events.off("unselect", this._onEditorSelectionChange);
         }

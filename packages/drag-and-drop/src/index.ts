@@ -20,7 +20,7 @@ export default defineExtension<DragAndDrop>({
     version: __VERSION__,
     og: __OG_RANGE__,
     extensionApi: "^1",
-    optional: { "og.entity-editor": "^1.0.0" },
+    optional: { "og.entity-editor": "^1.0.0 || ^2.0.0" },
     activate(host) {
         if (!host.globe) {
             throw new Error("og.drag-and-drop needs a Globe");

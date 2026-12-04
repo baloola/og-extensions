@@ -1,0 +1,31 @@
+{
+    "name": "@openglobus/ext-entity-tree",
+    "version": "1.0.0",
+    "description": "Entity tree extension for OpenGlobus: entities and their children in a dialog, selection with the entity editor",
+    "type": "module",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/openglobus/og-extensions.git",
+        "directory": "packages/entity-tree"
+    },
+    "keywords": [
+        "openglobus-extension"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist/"
+    ],
+    "sideEffects": false,
+    "scripts": {
+        "build": "vite build && tsc --emitDeclarationOnly"
+    },
+    "peerDependencies": {
+        "@openglobus/og": "^1.0.0-rc.50"
+    }
+}

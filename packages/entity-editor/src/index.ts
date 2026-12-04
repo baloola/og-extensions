@@ -5,8 +5,6 @@ declare const __VERSION__: string;
 declare const __OG_RANGE__: string;
 
 export * from "./entityEditor/EntityEditor";
-export * from "./entityTree/EntityTree";
-export * from "./entityTree/EntityTreeView";
 export * from "./object3dManager/Object3dManager";
 
 /**

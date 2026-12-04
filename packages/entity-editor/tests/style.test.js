@@ -1,5 +1,4 @@
 import { beforeAll, expect, test } from "vitest";
-import { EntityTree } from "../src/entityTree/EntityTree";
 import { Object3dManager } from "../src/object3dManager/Object3dManager";
 
 beforeAll(() => {
@@ -12,7 +11,7 @@ beforeAll(() => {
     globalThis.IntersectionObserver ??= ObserverStub;
 });
 
-const styles = () => [...document.head.querySelectorAll("style")].filter((s) => s.textContent.includes("og-entityTree"));
+const styles = () => [...document.head.querySelectorAll("style")].filter((s) => s.textContent.includes("og-object3d"));
 
 function createRenderer() {
     return {
@@ -25,19 +24,17 @@ function createRenderer() {
 }
 
 test("the controls share one style element, the last removed takes it away", () => {
-    const renderer = createRenderer();
-    const tree = new EntityTree();
-    const manager = new Object3dManager();
+    const a = new Object3dManager({ name: "a" });
+    const b = new Object3dManager({ name: "b" });
 
-    tree.addTo(renderer);
-    manager.addTo(renderer);
+    a.addTo(createRenderer());
+    b.addTo(createRenderer());
     expect(styles().length).toBe(1);
 
-    tree.remove();
+    a.remove();
     expect(styles().length).toBe(1);
-    expect(document.querySelector(".og-entityTreeControl")).toBeNull();
 
-    manager.remove();
+    b.remove();
     expect(styles().length).toBe(0);
     expect(document.querySelector(".og-object3d-manager")).toBeNull();
 });
