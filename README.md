@@ -24,4 +24,4 @@ npm run build
 
 ## Release
 
-Set the version in `packages/<name>/package.json`, then create a GitHub release with the tag `<name>@<version>`, e.g. `hello@1.0.0`. The release workflow publishes that package to npm.
+Set the version in `packages/<name>/package.json` and push to `main`. The release workflow publishes every package whose version is not on npm yet and creates a GitHub release `<name>@<version>`, e.g. `hello@1.0.1`. A version with a prerelease part, e.g. `1.1.0-rc.1`, is published with the `next` tag.
