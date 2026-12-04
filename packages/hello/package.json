@@ -1,6 +1,6 @@
 {
     "name": "@openglobus/ext-hello",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Hello world extension for OpenGlobus",
     "type": "module",
     "license": "Apache-2.0",
