@@ -1,9 +1,6 @@
-import { Extent, LonLat, mercator, type Layer } from "@openglobus/og";
+import { Extent, LonLat, mercator, utils, type Layer } from "@openglobus/og";
 
-interface ILayerExtent {
-    lonLat: Extent;
-    merc: Extent;
-}
+type VisibleExtentOption = Extent | [[number, number], [number, number]];
 
 interface ISegment {
     _projection: { code: string } | null;
@@ -22,8 +19,10 @@ interface ISlice {
 
 export type SliceClass = { prototype: ISlice };
 
-// Kept on the layer: every copy of the extension, loaded for another globe, reads the same.
-type IClippedLayer = Layer & { _visibleExtent?: ILayerExtent };
+// properties.visibleExtent of the layer and its extents, made again when it gets a new value.
+type IClippedLayer = Layer & {
+    _visibleExtent?: { option: VisibleExtentOption; lonLat: Extent; merc: Extent };
+};
 
 let cubeWarned = false;
 
@@ -35,25 +34,16 @@ function toMercator(lonLat: Extent): Extent {
     );
 }
 
-/**
- * Sets the extent the layer is drawn in, null draws the whole layer again.
- * @param {Layer} layer - Layer.
- * @param {Extent | null} extent - Extent in degrees.
- */
-export function setVisibleExtent(layer: Layer, extent: Extent | null): void {
-    if (extent) {
-        (layer as IClippedLayer)._visibleExtent = { lonLat: extent.clone(), merc: toMercator(extent) };
-    } else {
-        delete (layer as IClippedLayer)._visibleExtent;
+function getLayerExtent(layer: IClippedLayer) {
+    const option: VisibleExtentOption | null | undefined = layer.properties?.visibleExtent;
+    if (!option) {
+        return undefined;
     }
-}
-
-/**
- * @param {Layer} layer - Layer.
- * @returns {Extent | null} - Extent the layer is drawn in.
- */
-export function getVisibleExtent(layer: Layer): Extent | null {
-    return (layer as IClippedLayer)._visibleExtent?.lonLat.clone() ?? null;
+    if (layer._visibleExtent?.option !== option) {
+        const lonLat = utils.createExtent(option);
+        layer._visibleExtent = { option, lonLat, merc: toMercator(lonLat) };
+    }
+    return layer._visibleExtent;
 }
 
 // The same shift as the layer textures take across the antimeridian.
@@ -89,7 +79,7 @@ function getCyclicLonShift(source: Extent, target: Extent, worldWidth: number): 
  * @param {number} i - Index of the layer vec4.
  */
 export function writeExtentOffset(segment: ISegment, layer: Layer, out: Float32Array, i: number): void {
-    const e = (layer as IClippedLayer)._visibleExtent;
+    const e = getLayerExtent(layer);
     const code = segment._projection?.code;
 
     let source: Extent | undefined, worldWidth: number;

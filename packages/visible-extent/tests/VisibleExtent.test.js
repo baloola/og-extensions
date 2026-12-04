@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { Extent, LonLat, ShaderProgram } from "@openglobus/og";
-import { getVisibleExtent, patchSlice, setVisibleExtent, writeExtentOffset } from "../src/visibleExtent";
+import { patchSlice, writeExtentOffset } from "../src/visibleExtent";
 import { addVisibleExtent, switchPrograms } from "../src/shader";
 
 const FORWARD = `#version 300 es
@@ -14,6 +14,8 @@ void main(void) {
 }`;
 
 const extent = (w, s, e, n) => new Extent(new LonLat(w, s), new LonLat(e, n));
+
+const clipped = (visibleExtent) => ({ properties: { visibleExtent } });
 
 const segment = (code, ext) => ({ _projection: { code }, getExtent: () => ext });
 
@@ -45,21 +47,25 @@ test("a layer without an extent is not clipped", () => {
 });
 
 test("the offset places the segment in the extent, north at the top", () => {
-    const layer = {};
-    setVisibleExtent(layer, extent(10, 40, 20, 50));
+    const layer = clipped([
+        [10, 40],
+        [20, 50]
+    ]);
 
     // the west half of the extent, the upper half of the segment texture
     expect(offset(segment("epsg:4326", extent(10, 40, 15, 50)), layer)).toEqual([0, 0, 0.5, 1]);
     expect(offset(segment("epsg:4326", extent(15, 30, 25, 40)), layer)).toEqual([0.5, 1, 1, 1]);
-    expect(getVisibleExtent(layer).equals(extent(10, 40, 20, 50))).toBe(true);
 
-    setVisibleExtent(layer, null);
-    expect(getVisibleExtent(layer)).toBeNull();
+    // a new value is taken at once
+    layer.properties.visibleExtent = extent(15, 30, 25, 40);
+    expect(offset(segment("epsg:4326", extent(15, 30, 25, 40)), layer)).toEqual([0, 0, 1, 1]);
+
+    layer.properties.visibleExtent = null;
+    expect(offset(segment("epsg:4326", extent(15, 30, 25, 40)), layer)).toEqual([0.5, 0.5, 0, 0]);
 });
 
 test("mercator segments use the mercator extent, across the antimeridian too", () => {
-    const layer = {};
-    setVisibleExtent(layer, extent(170, -10, 190, 10));
+    const layer = clipped(extent(170, -10, 190, 10));
     const merc = extent(170, -10, 190, 10).forwardMercator();
     const shifted = new Extent(
         new LonLat(merc.southWest.lon - 40075016.68557849, merc.southWest.lat),
@@ -74,8 +80,7 @@ test("mercator segments use the mercator extent, across the antimeridian too", (
 });
 
 test("cube segments are not clipped", () => {
-    const layer = {};
-    setVisibleExtent(layer, extent(10, 40, 20, 50));
+    const layer = clipped(extent(10, 40, 20, 50));
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
     expect(offset(segment("cube", extent(10, 40, 20, 50)), layer)).toEqual([0.5, 0.5, 0, 0]);
@@ -99,8 +104,7 @@ test("the slice keeps the offsets of its layers and uploads them, it is wrapped 
     const { append } = Slice.prototype;
     patchSlice(Slice);
     expect(Slice.prototype.append).toBe(append);
-    const layer = {};
-    setVisibleExtent(layer, extent(10, 40, 20, 50));
+    const layer = clipped(extent(10, 40, 20, 50));
 
     const slice = new Slice(segment("epsg:4326", extent(10, 40, 15, 50)));
     slice.append({});

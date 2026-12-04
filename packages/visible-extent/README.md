@@ -9,25 +9,22 @@ npm install @openglobus/ext-visible-extent
 ```
 
 ```js
-import { Extent, LonLat } from "@openglobus/og";
 import visibleExtent from "@openglobus/ext-visible-extent";
+
+const sat = new Bing(null, { isBaseLayer: false, properties: { visibleExtent: [[5, 45], [15, 55]] } });
 
 const globe = new Globe({ target: "map", layers: [osm, sat], extensions: [visibleExtent] });
 
-const clip = globe.extensions.get("og.visible-extent").exports;
-clip.set(sat, new Extent(new LonLat(5, 45), new LonLat(15, 55)));
-clip.set(sat, null); // the whole layer again
+sat.properties.visibleExtent = null; // the whole layer again
 ```
 
 Or at runtime:
 
 ```js
-const { exports: clip } = await globe.extensions.load(
-    "https://cdn.jsdelivr.net/npm/@openglobus/ext-visible-extent/dist/index.js"
-);
+await globe.extensions.load("https://cdn.jsdelivr.net/npm/@openglobus/ext-visible-extent/dist/index.js");
 ```
 
-The extent is in degrees and may cross the antimeridian, for example from 170 to 190 longitude. Layers on cube planets are not clipped.
+`properties.visibleExtent` is an `Extent` or `[[west, south], [east, north]]` in degrees, it may cross the antimeridian, for example from 170 to 190 longitude. Layers on cube planets are not clipped.
 
 ## How it works
 
