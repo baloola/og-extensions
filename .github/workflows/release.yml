@@ -40,10 +40,19 @@ jobs:
                       fi
                       TAG="${DIR#packages/}@$VERSION"
                       echo "Publishing $NAME $VERSION"
+                      NPM_TAG=latest
                       if [[ "$VERSION" == *"-"* ]]; then
-                          npm publish -w "$DIR" --access public --tag next
-                      else
-                          npm publish -w "$DIR" --access public
+                          NPM_TAG=next
                       fi
+                      # A staged version waits for approval on npmjs.com, npm view doesn't see it yet
+                      if ! OUT=$(npm publish -w "$DIR" --access public --tag "$NPM_TAG" 2>&1); then
+                          echo "$OUT"
+                          if grep -q "previously staged" <<< "$OUT"; then
+                              echo "::warning::$NAME $VERSION is staged, approve it on npmjs.com"
+                              continue
+                          fi
+                          exit 1
+                      fi
+                      echo "$OUT"
                       gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes "$NAME $VERSION"
                   done
