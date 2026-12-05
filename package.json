@@ -10,7 +10,7 @@
         "test": "vitest run"
     },
     "devDependencies": {
-        "@openglobus/og": "1.0.0-rc.50",
+        "@openglobus/og": "1.0.0-rc.52",
         "jsdom": "^26.1.0",
         "typescript": "^5.8.3",
         "vite": "^8.3.5",
