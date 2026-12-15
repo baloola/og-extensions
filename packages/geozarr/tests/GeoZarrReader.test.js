@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import * as zarr from "zarrita";
-import { Extent, LonLat, EPSG4326 } from "@openglobus/og";
+import { Extent, LonLat, EPSG4326, NetworkMonitor } from "@openglobus/og";
 import { GeoZarrReader } from "../src/GeoZarrReader";
 import { GeoZarrLayer } from "../src/GeoZarrLayer";
 import { tileSegment } from "./tileSegment";
@@ -691,5 +691,104 @@ describe("GeoZarr window limit", () => {
 
         expect(tiles.every((t) => t && t.rasters.length === 1)).toBe(true);
         expect(warnings).toEqual([]);
+    });
+});
+
+/**
+ * Store whose reads of the matching keys fail as a fetch without an answer.
+ */
+function failing(store, match) {
+    return {
+        get: (key) => (match(key) ? Promise.reject(new TypeError("Failed to fetch")) : store.get(key))
+    };
+}
+
+/**
+ * Answers the network error reports of the readers with the connection state.
+ */
+function mockConnection(lost) {
+    return vi.spyOn(NetworkMonitor.getDefault(), "reportNetworkError").mockResolvedValue(lost);
+}
+
+describe("GeoZarrReader lost connection", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("fails the setup instead of skipping a level, and opens the store once the connection is back", async () => {
+        const store = await createMultiscalesStore();
+        const report = mockConnection(true);
+
+        const reader = new GeoZarrReader({ bands: ["b1", "b2"] });
+        await expect(reader.init(failing(store, (key) => key.startsWith("/1/")))).rejects.toThrow("Failed to fetch");
+        expect(report).toHaveBeenCalled();
+
+        report.mockResolvedValue(false);
+        const meta = await reader.init(store);
+        expect(meta.overviewCount).toBe(2);
+    });
+
+    it("skips a level that fails while the connection is there", async () => {
+        const store = await createMultiscalesStore();
+        mockConnection(false);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const reader = new GeoZarrReader({ bands: ["b1", "b2"] });
+        const meta = await reader.init(failing(store, (key) => key.startsWith("/1/")));
+
+        expect(meta.overviewCount).toBe(1);
+        expect(warn).toHaveBeenCalled();
+    });
+
+    it("skips a missing band without a network error report", async () => {
+        const store = await createMultiscalesStore();
+        await createArray(
+            store,
+            "1/b3",
+            fill([32, 32], () => 1),
+            [32, 32],
+            { dimensionNames: ["y", "x"] }
+        );
+        const report = mockConnection(true);
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const meta = await new GeoZarrReader({ bands: ["b1", "b3"] }).init(store);
+
+        expect(meta.overviewCount).toBe(1);
+        expect(report).not.toHaveBeenCalled();
+    });
+
+    it("fails the setup when the coordinates are not read", async () => {
+        mockConnection(true);
+        const reader = new GeoZarrReader({ variable: "data" });
+        await expect(reader.init(failing(createV2Store(), (key) => key.startsWith("/lat/")))).rejects.toThrow(
+            "Failed to fetch"
+        );
+    });
+
+    it("fails the setup when the dimension labels are not read", async () => {
+        mockConnection(true);
+        const store = await createCubeStore();
+        const reader = new GeoZarrReader({ variable: "cube" });
+        await expect(reader.init(failing(store, (key) => key.startsWith("/time/c")))).rejects.toThrow(
+            "Failed to fetch"
+        );
+    });
+
+    it("fails the setup when the band statistics are not read", async () => {
+        mockConnection(true);
+        const store = await createMultiscalesStore();
+        const reader = new GeoZarrReader({ bands: ["b1", "b2"] });
+        await expect(reader.init(failing(store, (key) => key.startsWith("/1/b1/c")))).rejects.toThrow(
+            "Failed to fetch"
+        );
+    });
+
+    it("keeps the default statistics when their read fails while the connection is there", async () => {
+        mockConnection(false);
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const store = await createMultiscalesStore();
+        const meta = await new GeoZarrReader({ bands: ["b1", "b2"] }).init(
+            failing(store, (key) => key.startsWith("/1/b1/c"))
+        );
+        expect(meta.bands[1]).toEqual({ min: 0, max: 255 });
     });
 });

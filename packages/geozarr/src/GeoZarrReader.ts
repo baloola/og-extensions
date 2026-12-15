@@ -1,5 +1,5 @@
 import type * as Zarr from "zarrita";
-import { Extent, LonLat, geotiff } from "@openglobus/og";
+import { Extent, LonLat, NetworkMonitor, geotiff } from "@openglobus/og";
 import {
     bboxFromCoordinates,
     bboxFromTransform,
@@ -209,6 +209,22 @@ class ChunkCache {
  */
 function fetchMissingAsNotFound(request: Request): Promise<Response> {
     return fetch(request).then((res) => (res.status === 403 ? new Response(null, { status: 404 }) : res));
+}
+
+/**
+ * Returns null for an optional read that failed, after a log of the message. A read that failed for the lost
+ * connection throws, so the setup fails and the layer opens the store again once the connection is back.
+ * Errors of zarrita are answers of the store, such as a missing key, they do not check the connection.
+ */
+async function skipFailedRead(err: unknown, message?: string): Promise<null> {
+    const isStoreAnswer = err instanceof zarr.NotFoundError || typeof (err as { _tag?: unknown })?._tag === "string";
+    if (!isStoreAnswer && (await NetworkMonitor.getDefault().reportNetworkError())) {
+        throw err;
+    }
+    if (message) {
+        console.warn(`[GeoZarrReader] ${message}: ${(err as Error)?.message}`);
+    }
+    return null;
 }
 
 function joinPath(base: string, path?: string): string {
@@ -617,12 +633,12 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
                     return { path: def.path, width: 0, height: 0, arrays };
                 } catch (err) {
                     if (!bands && variable === undefined) {
+                        await skipFailedRead(err);
                         throw new Error(
                             `GeoZarr level "${def.path || "/"}" is not an array, set the bands or variable option.`
                         );
                     }
-                    console.warn(`[GeoZarrReader] Level "${def.path}" is skipped: ${(err as Error).message}`);
-                    return null;
+                    return skipFailedRead(err, `Level "${def.path}" is skipped`);
                 }
             })
         );
@@ -667,8 +683,8 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
         if (!path) return undefined;
         try {
             return (await zarr.open(location.resolve(path))).attrs;
-        } catch {
-            return undefined;
+        } catch (err) {
+            return (await skipFailedRead(err)) ?? undefined;
         }
     }
 
@@ -676,8 +692,8 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
         for (const loc of locations) {
             try {
                 return await zarr.open(loc.resolve(name), { kind: "array" });
-            } catch {
-                //empty
+            } catch (err) {
+                await skipFailedRead(err);
             }
         }
         return null;
@@ -730,7 +746,7 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
                         dim.units = units;
                     }
                 } catch (err) {
-                    console.warn(`[GeoZarrReader] Labels of "${dim.name}" are not read: ${(err as Error).message}`);
+                    await skipFailedRead(err, `Labels of "${dim.name}" are not read`);
                 }
             }
 
@@ -965,7 +981,7 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
                     bands[s + 1] = Number.isFinite(stats.min) ? stats : { min: 0, max: 255 };
                 });
             } catch (err) {
-                console.warn(`[GeoZarrReader] Band statistics are not read: ${(err as Error).message}`);
+                await skipFailedRead(err, "Band statistics are not read");
                 missing.forEach((s) => (bands[s + 1] = { min: 0, max: 255 }));
             }
         }

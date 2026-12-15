@@ -31,6 +31,6 @@
         "zarrita": "^0.7.5"
     },
     "peerDependencies": {
-        "@openglobus/og": "^1.0.0-rc.53"
+        "@openglobus/og": "^1.0.0-rc.54"
     }
 }
