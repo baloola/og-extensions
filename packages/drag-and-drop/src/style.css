@@ -1,6 +1,6 @@
 .og-geotiff-type__body {
     padding: 0 12px 10px 12px;
-    color: var(--grey6);
+    color: var(--og-text);
 }
 
 .og-geotiff-type__file {
@@ -21,6 +21,6 @@
 
 .og-geotiff-type__button {
     padding: 4px 14px;
-    border: 1px solid var(--grey2);
-    color: var(--grey6);
+    border: 1px solid var(--og-border);
+    color: var(--og-text);
 }

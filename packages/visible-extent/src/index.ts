@@ -28,7 +28,7 @@ export default defineExtension({
         const Slice = (og as unknown as { Slice?: SliceClass }).Slice;
 
         if (!Slice?.prototype.uniforms) {
-            throw new Error("og.visible-extent needs @openglobus/og 1.0.0-rc.52 or newer");
+            throw new Error("og.visible-extent needs @openglobus/og 1.0.0-rc.54 or newer");
         }
 
         if (!host.globe) {

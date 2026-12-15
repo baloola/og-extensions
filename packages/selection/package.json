@@ -1,6 +1,6 @@
 {
     "name": "@openglobus/ext-selection",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Selection extension for OpenGlobus: draws a rectangle on the ground and gives its extent",
     "type": "module",
     "license": "Apache-2.0",
@@ -26,6 +26,6 @@
         "build": "vite build && tsc --emitDeclarationOnly"
     },
     "peerDependencies": {
-        "@openglobus/og": "^1.0.0-rc.50"
+        "@openglobus/og": "^1.0.0-rc.54"
     }
 }

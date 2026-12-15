@@ -17,7 +17,7 @@ await globe.extensions.remove("og.atmosphere-config");
 Or at runtime:
 
 ```js
-await globe.extensions.load("https://cdn.jsdelivr.net/npm/@openglobus/ext-atmosphere-config@1.0.0/dist/index.js");
+await globe.extensions.load("https://cdn.jsdelivr.net/npm/@openglobus/ext-atmosphere-config@1.0.1/dist/index.js");
 ```
 
 The control can be used without the extension:

@@ -1,6 +1,6 @@
 {
     "name": "@openglobus/ext-lighting",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Lighting extension for OpenGlobus: dialog with the sun, atmosphere, tone mapping and layer lighting settings",
     "type": "module",
     "license": "Apache-2.0",
@@ -26,6 +26,6 @@
         "build": "vite build && tsc --emitDeclarationOnly"
     },
     "peerDependencies": {
-        "@openglobus/og": "^1.0.0-rc.50"
+        "@openglobus/og": "^1.0.0-rc.54"
     }
 }

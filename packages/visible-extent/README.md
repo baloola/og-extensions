@@ -2,7 +2,7 @@
 
 Draws a layer of [OpenGlobus](https://github.com/openglobus/openglobus) only inside the given extent. The segment shader hides the layer outside the extent, picking included; the layer loads its tiles as before.
 
-Needs `@openglobus/og` 1.0.0-rc.52 or newer.
+Needs `@openglobus/og` 1.0.0-rc.54 or newer.
 
 ```sh
 npm install @openglobus/ext-visible-extent
@@ -25,6 +25,8 @@ await globe.extensions.load("https://cdn.jsdelivr.net/npm/@openglobus/ext-visibl
 ```
 
 `properties.visibleExtent` is an `Extent` or `[[west, south], [east, north]]` in degrees, it may cross the antimeridian, for example from 170 to 190 longitude. Layers on cube planets are not clipped.
+
+The extension only hides what the layer has loaded. A layer with `extent` loads tiles only for the segments it touches, so keep `visibleExtent` inside `extent`: outside it the edge follows the tiles.
 
 ## How it works
 

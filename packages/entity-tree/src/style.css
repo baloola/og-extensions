@@ -18,7 +18,7 @@
     height: 20px;
     border: none;
     background: transparent;
-    color: var(--grey5);
+    color: var(--og-icon);
     cursor: pointer;
     border-radius: 4px;
     padding: 0;
@@ -26,7 +26,7 @@
 }
 
 .og-entityTree__toggleBtn_hasChildren:hover {
-    background-color: var(--grey7);
+    background-color: var(--og-hover);
 }
 
 .og-entityTree__toggleBtn_empty {
@@ -39,7 +39,7 @@
     min-width: 0;
     border: none;
     background: transparent;
-    color: var(--grey6);
+    color: var(--og-text);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -53,11 +53,11 @@
 
 .og-entityTree__entityBtn:hover,
 .og-entityTree__entityBtn:focus-visible {
-    background-color: var(--grey7);
+    background-color: var(--og-hover);
 }
 
 .og-entityTree__row_selected .og-entityTree__entityBtn {
-    background-color: var(--grey7);
+    background-color: var(--og-hover);
 }
 
 .og-entityTree__name {
@@ -68,7 +68,7 @@
 }
 
 .og-entityTree__type {
-    color: var(--grey4);
+    color: var(--og-text-muted);
     font-size: 11px;
     white-space: nowrap;
 }
@@ -90,7 +90,7 @@
     height: 100%;
     overflow-x: hidden;
     overflow-y: auto;
-    color: var(--grey6);
+    color: var(--og-text);
 }
 
 .og-entityTreeControl__tree {
@@ -101,6 +101,6 @@
 
 .og-entityTreeControl__empty {
     padding: 10px 8px;
-    color: var(--grey4);
+    color: var(--og-text-muted);
     font-size: 13px;
 }

@@ -1,6 +1,6 @@
 {
     "name": "@openglobus/ext-visible-extent",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Visible extent extension for OpenGlobus: draws a layer only inside the given extent, clipped in the segment shader",
     "type": "module",
     "license": "Apache-2.0",
@@ -26,6 +26,6 @@
         "build": "vite build && tsc --emitDeclarationOnly"
     },
     "peerDependencies": {
-        "@openglobus/og": "^1.0.0-rc.52"
+        "@openglobus/og": "^1.0.0-rc.54"
     }
 }

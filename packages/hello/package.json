@@ -1,6 +1,6 @@
 {
     "name": "@openglobus/ext-hello",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "Hello world extension for OpenGlobus",
     "type": "module",
     "license": "Apache-2.0",
@@ -26,6 +26,6 @@
         "build": "vite build && tsc --emitDeclarationOnly"
     },
     "peerDependencies": {
-        "@openglobus/og": "^1.0.0-rc.50"
+        "@openglobus/og": "^1.0.0-rc.54"
     }
 }

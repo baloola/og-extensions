@@ -1,6 +1,6 @@
 {
     "name": "@openglobus/ext-drawing",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Drawing extension for OpenGlobus: draws polygons and lines on the ground",
     "type": "module",
     "license": "Apache-2.0",
@@ -26,6 +26,6 @@
         "build": "vite build && tsc --emitDeclarationOnly"
     },
     "peerDependencies": {
-        "@openglobus/og": "^1.0.0-rc.50"
+        "@openglobus/og": "^1.0.0-rc.54"
     }
 }

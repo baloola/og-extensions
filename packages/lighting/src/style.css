@@ -2,7 +2,7 @@
     position: relative;
     padding: 12px;
     height: calc(100% - 30px);
-    color: var(--grey6);
+    color: var(--og-text);
 }
 
 .og-lighing .og-option {

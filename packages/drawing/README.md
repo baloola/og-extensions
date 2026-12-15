@@ -17,7 +17,7 @@ await globe.extensions.remove("og.drawing");
 Or at runtime:
 
 ```js
-await globe.extensions.load("https://cdn.jsdelivr.net/npm/@openglobus/ext-drawing@1.0.0/dist/index.js");
+await globe.extensions.load("https://cdn.jsdelivr.net/npm/@openglobus/ext-drawing@1.0.1/dist/index.js");
 ```
 
 The controls can be used without the extension:
