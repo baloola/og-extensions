@@ -1,7 +1,7 @@
-import { GeoTIFFLayer } from "@openglobus/og";
-import type { Material, geotiff } from "@openglobus/og";
-import { GeoZarrReader } from "./GeoZarrReader";
-import type { GeoZarrDimensionValue, IGeoZarrDimension, IGeoZarrReaderParams, IGeoZarrTileData } from "./types";
+import {GeoTIFFLayer, NetworkMonitor} from "@openglobus/og";
+import type {Material, geotiff} from "@openglobus/og";
+import {GeoZarrReader} from "./GeoZarrReader";
+import type {GeoZarrDimensionValue, IGeoZarrDimension, IGeoZarrReaderParams, IGeoZarrTileData} from "./types";
 
 type IGeoTIFFLayerParams = geotiff.IGeoTIFFLayerParams;
 type IRasterReader = geotiff.IRasterReader;
@@ -32,7 +32,7 @@ export class GeoZarrLayer extends GeoTIFFLayer {
     protected _refreshBatch: Map<Material, ImageData | null> | null = null;
 
     constructor(name: string | null, options: IGeoZarrLayerParams) {
-        super(name, { ...options, src: options.url } as IGeoTIFFLayerParams);
+        super(name, {...options, src: options.url} as IGeoTIFFLayerParams);
     }
 
     public override get instanceName(): string {
@@ -86,7 +86,7 @@ export class GeoZarrLayer extends GeoTIFFLayer {
             for (const [mat, image] of this._refreshBatch) {
                 if (image) mat.isLoading = false;
             }
-            this._refreshBatch = null;
+            this._endRefresh();
         }
 
         this.abortLoading();
@@ -118,8 +118,21 @@ export class GeoZarrLayer extends GeoTIFFLayer {
             this._enqueueTile(mat, seg.tileIndex, true);
         }
 
-        this._refreshBatch = batch.size > 0 ? batch : null;
+        if (batch.size > 0) {
+            this._refreshBatch = batch;
+            NetworkMonitor.getDefault().events.on("connectionrestored", this._onRefreshConnectionRestored);
+        }
+
         this._planet.renderer?.requestRedraw();
+    }
+
+    protected _onRefreshConnectionRestored = () => {
+        this._refreshTiles();
+    };
+
+    protected _endRefresh(): void {
+        this._refreshBatch = null;
+        NetworkMonitor.getDefault().events.off("connectionrestored", this._onRefreshConnectionRestored);
     }
 
     /**
@@ -142,7 +155,7 @@ export class GeoZarrLayer extends GeoTIFFLayer {
 
         if (waiting) return;
 
-        this._refreshBatch = null;
+        this._endRefresh();
 
         const e = this.events.load;
         for (const [mat, image] of batch) {

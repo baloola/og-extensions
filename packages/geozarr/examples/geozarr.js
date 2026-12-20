@@ -17,7 +17,9 @@ const DATASETS = {
                 g: { band: 2, min: 0, max: 0.3 },
                 b: { band: 3, min: 0, max: 0.3 }
             }
-        }
+        },
+        // Range of the sliders, snow and clouds go over the reflectance of 1
+        rangeLimits: [0, 1.5]
     }),
     // The narrow NIR band, b08 is in the 10 m level only, without the coarser levels for the far views
     s2ndvi: () => ({
@@ -30,7 +32,7 @@ const DATASETS = {
                 domain: [0, 0.8]
             }
         },
-        // Range of the sliders, NDVI goes from -1 to 1
+        // NDVI goes from -1 to 1
         rangeLimits: [-1, 1]
     })
 };

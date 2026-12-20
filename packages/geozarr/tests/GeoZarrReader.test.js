@@ -338,6 +338,39 @@ describe("GeoZarrReader fill value", () => {
     });
 });
 
+describe("GeoZarrReader band statistics", () => {
+    // Band statistics with the render options, and the bands whose chunks were read for them
+    async function readStats(renderOptions) {
+        const store = recording(await createMultiscalesStore());
+        const reader = new GeoZarrReader({ bands: ["b1", "b2"], renderOptions });
+        const { bands } = await reader.init(store);
+        const read = ["b1", "b2"].filter((b) => store.keys.some((key) => key.startsWith(`/1/${b}/c`)));
+        return { bands, read };
+    }
+
+    it("takes the limits of the render options without a read", async () => {
+        const { bands, read } = await readStats({
+            multi: { r: { band: 1, min: 0, max: 5 }, g: { band: 2, min: 1, max: 6 }, b: { band: 2, min: 1, max: 6 } }
+        });
+        expect(read).toEqual([]);
+        expect(bands).toEqual({ 1: { min: 0, max: 5 }, 2: { min: 1, max: 6 } });
+    });
+
+    it("reads the bands without limits", async () => {
+        const single = await readStats({ single: { domain: [0, 5] } });
+        expect(single.read).toEqual(["b2"]);
+        expect(single.bands[1]).toEqual({ min: 0, max: 5 });
+
+        const multi = await readStats({ multi: { r: { band: 1, min: 0 }, g: { band: 2, min: 1, max: 6 } } });
+        expect(multi.read).toEqual(["b1"]);
+    });
+
+    it("reads the bands of an expression, its domain is not theirs", async () => {
+        const { read } = await readStats({ single: { expression: "b1 - b2", domain: [-1, 1] } });
+        expect(read).toEqual(["b1", "b2"]);
+    });
+});
+
 describe("GeoZarrReader cache size", () => {
     async function countChunkReads(options) {
         const rec = recording(await createMultiscalesStore());
@@ -748,11 +781,11 @@ describe("GeoZarrLayer refresh", () => {
         vi.spyOn(layer._reader, "readTileRasters").mockImplementation(() => {
             const dataVersion = layer.reader.dataVersion;
             const tile = { rasters: [new Float32Array(16).fill(100)], width: 4, height: 4, dataVersion };
-            return new Promise((resolve) => reads.push(() => resolve(tile)));
+            return new Promise((resolve, fail) => reads.push({ end: () => resolve(tile), fail }));
         });
         // Ends the next read and lets the layer take it
         const endRead = async () => {
-            reads.shift()();
+            reads.shift().end();
             await new Promise((resolve) => setTimeout(resolve));
         };
 
@@ -786,6 +819,42 @@ describe("GeoZarrLayer refresh", () => {
         while (reads.length) await endRead();
         expect(textures(materials)).toEqual(["new", "new"]);
         expect(layer._refreshBatch).toBeNull();
+    });
+
+    it("reads the tiles again once the connection is back", async () => {
+        const { layer, materials, reads, endRead } = await createRefreshLayer();
+        const monitor = NetworkMonitor.getDefault();
+        monitor.log = false;
+        // Fails the next read for the lost connection
+        const failRead = async () => {
+            reads.shift().fail(new TypeError("Failed to fetch"));
+            await new Promise((resolve) => setTimeout(resolve));
+        };
+
+        try {
+            layer.setDimensions({ time: 1 });
+            await endRead();
+            monitor._setOffline();
+            await failRead();
+
+            expect(textures(materials)).toEqual(["old", "old"]);
+            expect(layer._refreshBatch).not.toBeNull();
+            expect(reads).toHaveLength(0);
+
+            monitor._restore();
+            expect(reads).toHaveLength(2);
+
+            while (reads.length) await endRead();
+            expect(textures(materials)).toEqual(["new", "new"]);
+            expect(layer._refreshBatch).toBeNull();
+
+            // A finished refresh does not read the tiles again
+            monitor._setOffline();
+            monitor._restore();
+            expect(reads).toHaveLength(0);
+        } finally {
+            monitor.destroy();
+        }
     });
 
     it("ends with the materials on redraw", async () => {

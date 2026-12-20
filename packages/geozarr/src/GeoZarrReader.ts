@@ -945,7 +945,8 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
     }
 
     /**
-     * Returns the band statistics: CF valid range attributes, or the values of the coarsest level window.
+     * Returns the band statistics: CF valid range attributes, the limits of the render options, or the values of the
+     * coarsest level window, which is read only for the bands without the first two.
      */
     protected async _readBandStats(): Promise<Record<number, IBandStats>> {
         const bands: Record<number, IBandStats> = {};
@@ -964,7 +965,12 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
                 const b = range[1] * scale + offset;
                 bands[i + 1] = { min: Math.min(a, b), max: Math.max(a, b) };
             } else {
-                missing.push(i);
+                const limits = this._getUserLimits(i + 1);
+                if (limits) {
+                    bands[i + 1] = limits;
+                } else {
+                    missing.push(i);
+                }
             }
         });
 
@@ -989,6 +995,25 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
         }
 
         return bands;
+    }
+
+    /**
+     * Returns the limits of a band from the render options. The domain of an expression is not the one of its bands.
+     */
+    protected _getUserLimits(band: number): IBandStats | null {
+        const { single, multi } = this.options.renderOptions ?? {};
+
+        if (single?.domain && !single.expression && (single.band ?? 1) === band) {
+            return { min: single.domain[0], max: single.domain[1] };
+        }
+
+        for (const channel of [multi?.r, multi?.g, multi?.b]) {
+            if (channel?.band === band && channel.min !== undefined && channel.max !== undefined) {
+                return { min: channel.min, max: channel.max };
+            }
+        }
+
+        return null;
     }
 
     /**
