@@ -209,8 +209,8 @@ export function fallbackCrs(bbox: [number, number, number, number]): number {
 }
 
 /**
- * Returns a number of a fill value attribute: a number, or "NaN"/"Infinity" strings, null when there is none.
- * Base64 encoded values of xarray are not numbers and are skipped.
+ * Returns a number of a fill value attribute: a number, "NaN"/"Infinity" strings, or a base64 little-endian float64,
+ * as xarray writes it for the float arrays of Zarr v3. Null when there is none.
  */
 export function parseFillValue(val: any): number | null {
     if (typeof val === "number") return val;
@@ -220,6 +220,11 @@ export function parseFillValue(val: any): number | null {
         if (lower === "nan") return NaN;
         if (lower === "infinity") return Infinity;
         if (lower === "-infinity") return -Infinity;
+        // 8 bytes are 12 base64 characters, the last one is the padding
+        if (val.length === 12 && val[11] === "=") {
+            const bytes = Uint8Array.from(atob(val), (c) => c.charCodeAt(0));
+            return new DataView(bytes.buffer).getFloat64(0, true);
+        }
     }
     return null;
 }

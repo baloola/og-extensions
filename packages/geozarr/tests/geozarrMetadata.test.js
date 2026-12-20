@@ -108,11 +108,12 @@ describe("GeoZarr bounding box", () => {
 });
 
 describe("GeoZarr values", () => {
-    it("parses the fill values and skips encoded ones", () => {
+    it("parses the fill values, the base64 ones too", () => {
         expect(parseFillValue(0)).toBe(0);
         expect(parseFillValue("NaN")).toBeNaN();
         expect(parseFillValue("-Infinity")).toBe(-Infinity);
-        expect(parseFillValue("AAAAAAAA+H8=")).toBeNull();
+        expect(parseFillValue("AAAAAAAA+H8=")).toBeNaN();
+        expect(parseFillValue("AAAAAICHw8A=")).toBe(-9999);
         expect(parseFillValue(null)).toBeNull();
     });
 

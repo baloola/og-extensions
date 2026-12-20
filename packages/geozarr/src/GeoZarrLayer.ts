@@ -86,6 +86,7 @@ export class GeoZarrLayer extends GeoTIFFLayer {
             for (const [mat, image] of this._refreshBatch) {
                 if (image) mat.isLoading = false;
             }
+            this._refreshBatch = null;
         }
 
         this.abortLoading();
@@ -157,11 +158,6 @@ export class GeoZarrLayer extends GeoTIFFLayer {
         if (this._refreshBatch?.delete(material)) {
             this._flushRefreshBatch();
         }
-    }
-
-    public override clearCache(): void {
-        super.clearCache();
-        this._refreshBatch = null;
     }
 
     /**
