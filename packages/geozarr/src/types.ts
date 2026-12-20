@@ -55,6 +55,15 @@ export interface IGeoZarrReaderParams extends geotiff.IRasterReaderParams {
      */
     useSuffixRequest?: boolean;
 
+    /** Memory for the compressed chunks, in bytes, 64 MB by default. They are decoded again without a request. */
+    byteCacheSize?: number;
+
+    /**
+     * Memory for the decoded chunks, in bytes, 256 MB by default. They are used without a request and decoding.
+     * A chunk larger than a quarter of it is not cached.
+     */
+    chunkCacheSize?: number;
+
     /** Bounding box [minX, minY, maxX, maxY] in the CRS units, when the store has no georeference. */
     bbox?: [number, number, number, number];
 }

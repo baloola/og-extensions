@@ -61,15 +61,15 @@ interface IZarrSample {
 }
 
 /**
- * Memory taken by cached chunk bytes.
+ * Default memory for cached chunk bytes.
  */
-const CHUNK_CACHE_BYTES = 64 * Math.pow(1024, 2);
+const BYTE_CACHE_SIZE = 64 * Math.pow(1024, 2);
 
 /**
- * Memory taken by decoded chunks. A chunk often holds many entries of an extra dimension, such as the months of
+ * Default memory for decoded chunks. A chunk often holds many entries of an extra dimension, such as the months of
  * a time series, so other entries and the next tiles are read without decoding it again.
  */
-const DECODED_CACHE_BYTES = 256 * Math.pow(1024, 2);
+const CHUNK_CACHE_SIZE = 256 * Math.pow(1024, 2);
 
 /**
  * Largest coordinate array read for the dimension labels.
@@ -267,7 +267,7 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
     protected _packing: ({ scale: number; offset: number } | null)[] = [];
     protected _fills: (number | null)[] = [];
     protected _wrapLon: boolean = false;
-    protected _chunkCache: ChunkCache = new ChunkCache(DECODED_CACHE_BYTES);
+    protected _chunkCache: ChunkCache = new ChunkCache(this.options.chunkCacheSize ?? CHUNK_CACHE_SIZE);
     /** Version of the dimension selection, a tile read for an older one is not shown */
     protected _dataVersion: number = 0;
 
@@ -414,11 +414,11 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
      * of the store root, as xarray writes it; without both every metadata key is read.
      */
     protected async _openFetchLocation(src: string): Promise<ZarrLocation> {
-        const { group, storeOptions, useSuffixRequest = true } = this.options;
+        const { group, storeOptions, useSuffixRequest = true, byteCacheSize = BYTE_CACHE_SIZE } = this.options;
         const fetchStore = (url: string) =>
             new zarr.FetchStore(url, { overrides: storeOptions, useSuffixRequest, fetch: fetchMissingAsNotFound });
         const withCache = (store: Zarr.AsyncReadable) =>
-            zarr.withByteCaching(store, { cache: new ByteLruCache(CHUNK_CACHE_BYTES) }) as ZarrStore;
+            zarr.withByteCaching(store, { cache: new ByteLruCache(byteCacheSize) }) as ZarrStore;
 
         const groupStore = fetchStore(joinPath(src, group));
         const store = await zarr.withMaybeConsolidatedMetadata(groupStore);
@@ -700,15 +700,17 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
     }
 
     /**
-     * Reads the fill value and the CF packing of the arrays of the finest level.
+     * Reads the fill value and the CF packing of the arrays of the finest level. The attributes go before fill_value,
+     * which is often just the default 0 in Zarr v3. There is no fill value when the nodata option is null.
      */
     protected _readArrayAttrs(): void {
-        const arrays = this._levels[0].arrays;
-        this._packing = arrays.map((a) => getScaleOffset(a.attrs));
-        this._fills = arrays.map((a) => {
-            const fill = parseFillValue(a.fillValue);
-            return fill !== null ? fill : parseFillValue(a.attrs._FillValue ?? a.attrs.missing_value);
-        });
+        const { arrays } = this._levels[0];
+        const noMask = this._getUserNoData() === null;
+
+        this._packing = arrays.map(({ attrs }) => getScaleOffset(attrs));
+        this._fills = arrays.map(({ attrs, fillValue }) =>
+            noMask ? null : parseFillValue(attrs._FillValue ?? attrs.missing_value ?? fillValue)
+        );
     }
 
     /**
@@ -943,7 +945,8 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
     }
 
     /**
-     * Returns the band statistics: CF valid range attributes, or the values of the coarsest level window.
+     * Returns the band statistics: CF valid range attributes, the limits of the render options, or the values of the
+     * coarsest level window, which is read only for the bands without the first two.
      */
     protected async _readBandStats(): Promise<Record<number, IBandStats>> {
         const bands: Record<number, IBandStats> = {};
@@ -962,7 +965,12 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
                 const b = range[1] * scale + offset;
                 bands[i + 1] = { min: Math.min(a, b), max: Math.max(a, b) };
             } else {
-                missing.push(i);
+                const limits = this._getUserLimits(i + 1);
+                if (limits) {
+                    bands[i + 1] = limits;
+                } else {
+                    missing.push(i);
+                }
             }
         });
 
@@ -987,6 +995,25 @@ export class GeoZarrReader extends geotiff.RasterReader<IGeoZarrReaderParams> {
         }
 
         return bands;
+    }
+
+    /**
+     * Returns the limits of a band from the render options. The domain of an expression is not the one of its bands.
+     */
+    protected _getUserLimits(band: number): IBandStats | null {
+        const { single, multi } = this.options.renderOptions ?? {};
+
+        if (single?.domain && !single.expression && (single.band ?? 1) === band) {
+            return { min: single.domain[0], max: single.domain[1] };
+        }
+
+        for (const channel of [multi?.r, multi?.g, multi?.b]) {
+            if (channel?.band === band && channel.min !== undefined && channel.max !== undefined) {
+                return { min: channel.min, max: channel.max };
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import * as zarr from "zarrita";
-import { Extent, LonLat, EPSG4326, NetworkMonitor } from "@openglobus/og";
+import { Extent, LonLat, EPSG4326, Material, NetworkMonitor } from "@openglobus/og";
 import { GeoZarrReader } from "../src/GeoZarrReader";
 import { GeoZarrLayer } from "../src/GeoZarrLayer";
 import { tileSegment } from "./tileSegment";
@@ -296,6 +296,120 @@ describe("GeoZarrReader Zarr v2", () => {
 
             const tile = await reader.readTileRasters(tileSegment(tileExtent(0, 0, 8, 8), EPSG4326), 8, [0]);
             expect(tile.rasters[0][7 * 8 + 1]).toBe(1.5);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
+
+describe("GeoZarrReader fill value", () => {
+    // Zarr v3 row 0, 5, nodata, 7 over ones
+    async function readRow(fillValue, nodata, attributes, options, dtype = "float32", Type = Float32Array) {
+        const store = new Map();
+        await zarr.create(zarr.root(store), {
+            attributes: { "spatial:bbox": [0, 0, 4, 4], "proj:code": "EPSG:4326" }
+        });
+        const data = new Type(16).fill(1);
+        data.set([0, 5, nodata, 7]);
+        await createArray(store, "v", data, [4, 4], { dtype, fillValue, attributes, dimensionNames: ["y", "x"] });
+
+        const reader = new GeoZarrReader({ variable: "v", ...options });
+        const meta = await reader.init(store);
+        const { rasters } = await reader._readWindow(0, [0, 0, 4, 1]);
+        return { row: Array.from(rasters[0]), stats: meta.bands[1] };
+    }
+
+    it("takes the _FillValue attribute before fill_value", async () => {
+        const { row, stats } = await readRow(0, -9999, { _FillValue: -9999 }, {}, "int16", Int16Array);
+
+        expect(row).toEqual([0, 5, NaN, 7]);
+        expect(stats).toEqual({ min: 0, max: 7 });
+    });
+
+    it("takes a base64 _FillValue", async () => {
+        expect((await readRow(0, -9999, { _FillValue: "AAAAAICHw8A=" })).row).toEqual([0, 5, NaN, 7]);
+        expect((await readRow(0, NaN, { _FillValue: "AAAAAAAA+H8=" })).row).toEqual([0, 5, NaN, 7]);
+    });
+
+    it("takes fill_value without the attribute, nodata null turns it off", async () => {
+        expect((await readRow(0, 3, {})).row).toEqual([NaN, 5, 3, 7]);
+        expect((await readRow(0, 3, {}, { nodata: null })).row).toEqual([0, 5, 3, 7]);
+        expect((await readRow(0, 3, {}, { renderOptions: { nodata: null } })).row).toEqual([0, 5, 3, 7]);
+    });
+});
+
+describe("GeoZarrReader band statistics", () => {
+    // Band statistics with the render options, and the bands whose chunks were read for them
+    async function readStats(renderOptions) {
+        const store = recording(await createMultiscalesStore());
+        const reader = new GeoZarrReader({ bands: ["b1", "b2"], renderOptions });
+        const { bands } = await reader.init(store);
+        const read = ["b1", "b2"].filter((b) => store.keys.some((key) => key.startsWith(`/1/${b}/c`)));
+        return { bands, read };
+    }
+
+    it("takes the limits of the render options without a read", async () => {
+        const { bands, read } = await readStats({
+            multi: { r: { band: 1, min: 0, max: 5 }, g: { band: 2, min: 1, max: 6 }, b: { band: 2, min: 1, max: 6 } }
+        });
+        expect(read).toEqual([]);
+        expect(bands).toEqual({ 1: { min: 0, max: 5 }, 2: { min: 1, max: 6 } });
+    });
+
+    it("reads the bands without limits", async () => {
+        const single = await readStats({ single: { domain: [0, 5] } });
+        expect(single.read).toEqual(["b2"]);
+        expect(single.bands[1]).toEqual({ min: 0, max: 5 });
+
+        const multi = await readStats({ multi: { r: { band: 1, min: 0 }, g: { band: 2, min: 1, max: 6 } } });
+        expect(multi.read).toEqual(["b1"]);
+    });
+
+    it("reads the bands of an expression, its domain is not theirs", async () => {
+        const { read } = await readStats({ single: { expression: "b1 - b2", domain: [-1, 1] } });
+        expect(read).toEqual(["b1", "b2"]);
+    });
+});
+
+describe("GeoZarrReader cache size", () => {
+    async function countChunkReads(options) {
+        const rec = recording(await createMultiscalesStore());
+        const reader = new GeoZarrReader({ bands: ["b1"], ...options });
+        await reader.init(rec);
+        rec.keys.length = 0;
+        await reader._readWindow(0, [0, 0, 16, 16]);
+        await reader._readWindow(0, [0, 0, 16, 16]);
+        return rec.keys.length;
+    }
+
+    it("keeps the decoded chunks up to chunkCacheSize", async () => {
+        expect(await countChunkReads({})).toBe(1);
+        expect(await countChunkReads({ chunkCacheSize: 0 })).toBe(2);
+    });
+
+    it("keeps the store responses up to byteCacheSize", async () => {
+        const store = await createMultiscalesStore();
+        const fetched = [];
+        vi.stubGlobal("fetch", async (request) => {
+            const key = new URL(request.url ?? request).pathname;
+            fetched.push(key);
+            const data = store.get(key);
+            return data ? new Response(data) : new Response(null, { status: 404 });
+        });
+
+        async function countFetches(options) {
+            const reader = new GeoZarrReader({ bands: ["b1"], chunkCacheSize: 0, ...options });
+            await reader.init("https://example.com");
+            fetched.length = 0;
+            for (const x of [0, 16, 0, 16]) {
+                await reader._readWindow(0, [x, 0, x + 16, 16]);
+            }
+            return fetched.length;
+        }
+
+        try {
+            expect(await countFetches({})).toBe(2);
+            expect(await countFetches({ byteCacheSize: 0 })).toBe(4);
         } finally {
             vi.unstubAllGlobals();
         }
@@ -632,6 +746,131 @@ describe("GeoZarrLayer", () => {
     });
 });
 
+describe("GeoZarrLayer refresh", () => {
+    // A layer with two rendered tiles, a read is over when its function is called
+    async function createRefreshLayer() {
+        const layer = new GeoZarrLayer("cube", {
+            url: await createCubeStore(),
+            variable: "cube",
+            renderOptions: { single: { band: 1, colorScale: "viridis", domain: [0, 200] } }
+        });
+        await layer.whenReady();
+
+        const nodes = ["a", "b"].map((tileIndex) => {
+            const segment = { tileIndex, initialized: true, materials: {}, node: { nodeId: 1 }, planet: {} };
+            const material = new Material(segment, layer);
+            Object.assign(material, { isReady: true, textureExists: true, texture: "old" });
+            material._createTexture = () => "new";
+            segment.materials[layer.__id] = material;
+            return { segment };
+        });
+        const materials = nodes.map((n) => n.segment.materials[layer.__id]);
+
+        layer._planet = {
+            quadTreeStrategy: {
+                _renderedNodes: nodes,
+                clearLayerMaterial: (_layer, keepRendered) => {
+                    if (!keepRendered) materials.forEach((m) => m.segment && m.clear());
+                }
+            },
+            renderer: { requestRedraw: () => {} }
+        };
+        nodes.forEach((n) => (n.segment.handler = { gl: { deleteTexture: () => {} } }));
+
+        const reads = [];
+        vi.spyOn(layer._reader, "readTileRasters").mockImplementation(() => {
+            const dataVersion = layer.reader.dataVersion;
+            const tile = { rasters: [new Float32Array(16).fill(100)], width: 4, height: 4, dataVersion };
+            return new Promise((resolve, fail) => reads.push({ end: () => resolve(tile), fail }));
+        });
+        // Ends the next read and lets the layer take it
+        const endRead = async () => {
+            reads.shift().end();
+            await new Promise((resolve) => setTimeout(resolve));
+        };
+
+        return { layer, materials, reads, endRead };
+    }
+
+    const textures = (materials) => materials.map((m) => m.texture);
+
+    it("goes on after clearCache", async () => {
+        const { layer, materials, endRead } = await createRefreshLayer();
+
+        layer.setDimensions({ time: 1 });
+        await endRead();
+        layer.clearCache();
+        expect(textures(materials)).toEqual(["old", "old"]);
+
+        await endRead();
+        expect(textures(materials)).toEqual(["new", "new"]);
+        expect(materials.some((m) => m.isLoading)).toBe(false);
+        expect(layer._refreshBatch).toBeNull();
+    });
+
+    it("reads all the tiles for the next dimensions after clearCache", async () => {
+        const { layer, materials, reads, endRead } = await createRefreshLayer();
+
+        layer.setDimensions({ time: 1 });
+        await endRead();
+        layer.clearCache();
+        layer.setDimensions({ time: 0 });
+
+        while (reads.length) await endRead();
+        expect(textures(materials)).toEqual(["new", "new"]);
+        expect(layer._refreshBatch).toBeNull();
+    });
+
+    it("reads the tiles again once the connection is back", async () => {
+        const { layer, materials, reads, endRead } = await createRefreshLayer();
+        const monitor = NetworkMonitor.getDefault();
+        monitor.log = false;
+        // Fails the next read for the lost connection
+        const failRead = async () => {
+            reads.shift().fail(new TypeError("Failed to fetch"));
+            await new Promise((resolve) => setTimeout(resolve));
+        };
+
+        try {
+            layer.setDimensions({ time: 1 });
+            await endRead();
+            monitor._setOffline();
+            await failRead();
+
+            expect(textures(materials)).toEqual(["old", "old"]);
+            expect(layer._refreshBatch).not.toBeNull();
+            expect(reads).toHaveLength(0);
+
+            monitor._restore();
+            expect(reads).toHaveLength(2);
+
+            while (reads.length) await endRead();
+            expect(textures(materials)).toEqual(["new", "new"]);
+            expect(layer._refreshBatch).toBeNull();
+
+            // A finished refresh does not read the tiles again
+            monitor._setOffline();
+            monitor._restore();
+            expect(reads).toHaveLength(0);
+        } finally {
+            monitor.destroy();
+        }
+    });
+
+    it("ends with the materials on redraw", async () => {
+        const { layer, materials, reads, endRead } = await createRefreshLayer();
+
+        layer.setDimensions({ time: 1 });
+        await endRead();
+        layer.redraw();
+
+        expect(layer._refreshBatch).toBeNull();
+        while (reads.length) await endRead();
+        expect(materials.every((m) => !m.isReady && !m.isLoading)).toBe(true);
+        expect(layer._refreshBatch).toBeNull();
+    });
+});
+
 describe("GeoZarr window limit", () => {
     // 512x512 array over 0..40 degrees of lon and 20..60 of lat, read in 32 pixel tiles, so the limit of 8 tiles
     // is a 256x256 window. With the coarse level, an 8 times smaller one.
@@ -650,10 +889,16 @@ describe("GeoZarr window limit", () => {
         await zarr.create(zarr.root(store), { attributes: { multiscales: { layout }, "proj:code": "EPSG:4326" } });
         for (const [level, size] of levels) {
             await zarr.create(zarr.root(store).resolve(level), { attributes: {} });
-            await createArray(store, `${level}/b1`, fill([size, size], () => 1), [size, size], {
-                chunkShape: [64, 64],
-                dimensionNames: ["y", "x"]
-            });
+            await createArray(
+                store,
+                `${level}/b1`,
+                fill([size, size], () => 1),
+                [size, size],
+                {
+                    chunkShape: [64, 64],
+                    dimensionNames: ["y", "x"]
+                }
+            );
         }
         return store;
     }

@@ -37,7 +37,7 @@ import { GeoZarrLayer, GeoZarrReader } from "@openglobus/ext-geozarr";
 
 ## Options
 
-Besides the `GeoTIFFLayer` options (`renderOptions`, `opacity`, `tileSize`, …):
+Besides the `GeoTIFFLayer` options (`opacity`, `tileSize`, …):
 
 | Option | Description |
 |---|---|
@@ -48,6 +48,10 @@ Besides the `GeoTIFFLayer` options (`renderOptions`, `opacity`, `tileSize`, …)
 | `dimensions` | Index or coordinate label of every extra dimension, e.g. `{ time: "2024-01-01" }`. In the `variable` mode one dimension may take a list, its entries are the bands |
 | `storeOptions` | `RequestInit` of the store requests, e.g. headers or credentials |
 | `useSuffixRequest` | Reads shard indexes with a `bytes=-n` range, `true` by default. Set `false` for servers without suffix ranges, e.g. Azure Blob Storage |
+| `byteCacheSize` | Memory for the compressed chunks, in bytes, 64 MB by default. They are decoded again without a request |
+| `chunkCacheSize` | Memory for the decoded chunks, in bytes, 256 MB by default. They are used without a request and decoding. A chunk larger than a quarter of it is not cached |
+| `renderOptions` | As in `GeoTIFFLayer`. With `min` and `max` of the channels, or the `domain` of a band, the layer is ready sooner: the statistics of these bands are not read |
+| `nodata` | `null` turns off the mask of the store fill value, e.g. when `0` is a valid value |
 | `bbox` | `[minX, minY, maxX, maxY]` in the CRS units, for stores without a georeference |
 
 ```js
