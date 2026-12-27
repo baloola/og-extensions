@@ -1,7 +1,7 @@
-import { Control, Entity, GeoTIFFLayer, GeoTiffTerrain, Gltf, Object3d, Vec2, Vector } from "@openglobus/og";
-import type { EmptyTerrain, IControlParams, LonLat } from "@openglobus/og";
-import { GeoTiffTypeDialog, type GeoTiffType } from "./GeoTiffTypeDialog";
-import { addStyle, releaseStyle } from "./style";
+import {Control, Entity, Object3d, Vec2, Vector} from "@openglobus/og";
+import type {EmptyTerrain, GeoTIFFLayer, GeoTiffTerrain, IControlParams, LonLat} from "@openglobus/og";
+import {GeoTiffTypeDialog, type GeoTiffType} from "./GeoTiffTypeDialog";
+import {addStyle, releaseStyle} from "./style";
 
 /** Selects the dropped model, e.g. EntityEditor of og.entity-editor */
 export interface IEntitySelector {
@@ -109,6 +109,9 @@ export class DragAndDrop extends Control {
     /** Dropped files are added in parallel, their questions go one by one */
     protected _tiffQuestions: Promise<unknown>;
 
+    /** GeoTIFF classes of the engine, null until _loadGeoTiff */
+    protected _geoTiff: typeof import("./geoTiff") | null;
+
     constructor(options: IDragAndDropParams = {}) {
         super({
             name: "DragAndDrop",
@@ -133,6 +136,8 @@ export class DragAndDrop extends Control {
         this._tiffDialog = null;
 
         this._tiffQuestions = Promise.resolve();
+
+        this._geoTiff = null;
     }
 
     public override oninit() {
@@ -220,7 +225,7 @@ export class DragAndDrop extends Control {
 
         // The control can be removed while a dialog is open
         if (this.renderer && (dropped.length || unsupported.length)) {
-            this._onDropFiles!(dropped, { unsupported });
+            this._onDropFiles!(dropped, {unsupported});
         }
     }
 
@@ -233,9 +238,9 @@ export class DragAndDrop extends Control {
         if (!kind) return null;
         if (kind === "geotiff") {
             const tiffType = await this._askTiffType(file);
-            return tiffType && { kind, file, lonLat, tiffType };
+            return tiffType && {kind, file, lonLat, tiffType};
         }
-        return getExt(file) === "obj" ? { kind, file, lonLat, mtlFile } : { kind, file, lonLat };
+        return getExt(file) === "obj" ? {kind, file, lonLat, mtlFile} : {kind, file, lonLat};
     }
 
     protected _getLonLatFromEvent(e: DragEvent): LonLat | undefined {
@@ -273,6 +278,8 @@ export class DragAndDrop extends Control {
     protected async _addGltf(file: File, lonLat: LonLat) {
         const url = URL.createObjectURL(file);
         try {
+            const {Gltf} = await import("./gltf");
+
             const gltf = getExt(file) === "glb" ? await Gltf.loadGlb(url) : await Gltf.loadGltf(url);
             const entity = new Entity({
                 name: getBaseName(file),
@@ -331,12 +338,16 @@ export class DragAndDrop extends Control {
         );
     }
 
+    protected async _loadGeoTiff() {
+        this._geoTiff = await import("./geoTiff");
+    }
+
     protected _createTiffLayer(file: File): GeoTIFFLayer {
-        return new GeoTIFFLayer(`__tif__${file.name}`, { src: file });
+        return new this._geoTiff!.GeoTIFFLayer(`__tif__${file.name}`, {src: file});
     }
 
     protected _createTiffTerrain(file: File): GeoTiffTerrain {
-        return new GeoTiffTerrain(getBaseName(file).replace(UNSAFE_NAME_CHARS, ""), { src: file });
+        return new this._geoTiff!.GeoTiffTerrain(getBaseName(file).replace(UNSAFE_NAME_CHARS, ""), {src: file});
     }
 
     protected _askTiffType(file: File): Promise<GeoTiffType | null> {
@@ -372,6 +383,10 @@ export class DragAndDrop extends Control {
     }
 
     protected async _addTiff(file: File) {
+        await this._loadGeoTiff();
+
+        if (!this.renderer) return;
+
         const layer = this._createTiffLayer(file);
 
         let isImagery: boolean;
@@ -383,7 +398,17 @@ export class DragAndDrop extends Control {
             throw err;
         }
 
+        if (!this.renderer) {
+            layer.remove();
+            return;
+        }
+
         const type = isImagery ? "layer" : await this._askTiffType(file);
+
+        if (!this.renderer) {
+            layer.remove();
+            return;
+        }
 
         if (type === "layer") {
             this.tiffLayers.push(layer);
@@ -400,6 +425,10 @@ export class DragAndDrop extends Control {
     }
 
     protected async _addTiffTerrain(file: File) {
+        await this._loadGeoTiff();
+
+        if (!this.renderer) return;
+
         const terrain = this._createTiffTerrain(file);
 
         try {

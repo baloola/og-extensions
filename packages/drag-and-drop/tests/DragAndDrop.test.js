@@ -239,7 +239,9 @@ describe("DragAndDrop asking about a GeoTIFF", () => {
     test("a terrain name has no markup", async () => {
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-        const terrain = new DragAndDrop()._createTiffTerrain(new File([], `<b>dem"&'.tif`));
+        const control = new DragAndDrop();
+        await control._loadGeoTiff();
+        const terrain = control._createTiffTerrain(new File([], `<b>dem"&'.tif`));
 
         expect(terrain.name).toBe("bdem");
 
