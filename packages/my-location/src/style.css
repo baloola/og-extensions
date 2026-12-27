@@ -1,0 +1,26 @@
+.og-mylocation-button__pending .og-button-icon {
+    opacity: 0.4;
+}
+
+.og-button.og-mylocation-button__error svg path {
+    fill: var(--og-danger, #ff2b45);
+}
+
+.og-mylocation-message {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 8px);
+    z-index: 3;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 180px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background-color: var(--og-surface, #1b1b1d);
+    color: var(--og-text, #d4d4d4);
+    box-shadow: 0 2px 8px var(--og-shadow, rgba(0, 0, 0, 0.25));
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    pointer-events: none;
+}
