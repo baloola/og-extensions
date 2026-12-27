@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
 // The geoTiff module is replaced to see when it is loaded, and to fail or hold its loading
 const geoTiff = vi.hoisted(() => ({ loads: 0, error: null, gate: null }));
@@ -39,14 +39,14 @@ function mockGeoTiff() {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const file = (name) => new File([], name);
 
-async function setup(options) {
+async function setup(options, getClass = (DragAndDrop) => DragAndDrop) {
     const { DragAndDrop } = await import("../src/DragAndDrop");
     // vi.resetModules makes another copy of the og, it warns about that
     warn.mockClear();
     const container = document.createElement("div");
     document.body.appendChild(container);
 
-    const control = new DragAndDrop(options);
+    const control = new (getClass(DragAndDrop))(options);
     control.geoObjectsLayer.remove = () => {};
     control.markersLayer.remove = () => {};
     const planet = {
@@ -83,6 +83,11 @@ async function answer(text) {
 }
 
 let warn;
+
+// The first import of the engine is slow, it must not count in the timeout of a test
+beforeAll(async () => {
+    await import("../src/DragAndDrop");
+}, 60000);
 
 beforeEach(() => {
     vi.resetModules();
@@ -126,24 +131,46 @@ describe("DragAndDrop loading the GeoTIFF classes", () => {
         expect(geoTiff.loads).toBe(0);
     });
 
-    test("a failure is a warning, the next drop tries again", async () => {
-        const { drop, planet } = await setup();
+    test("a failure is a warning that asks to reload the page", async () => {
+        const { drop } = await setup();
         geoTiff.error = new Error("offline");
 
         drop(file("dem.tif"));
         await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
         expect(warn.mock.calls[0][0]).toBe("DragAndDrop: unable to add 'dem.tif'.");
+        expect(warn.mock.calls[0][1].message).toMatch(/the GeoTIFF code is not loaded, reload the page\. Error: ./);
         expect(layers).toEqual([]);
+    });
 
-        // A browser fetches a failed module again, the vitest mock has to be told to
-        geoTiff.error = null;
-        mockGeoTiff();
+    test("before _addTiff of a subclass", async () => {
+        const { control } = await setup(
+            {},
+            (DragAndDrop) =>
+                class extends DragAndDrop {
+                    async _addTiff(file) {
+                        this.layer = this._createTiffLayer(file);
+                    }
+                }
+        );
 
-        drop(file("dem.tif"));
-        await vi.waitFor(() => expect(layers.length).toBe(1));
-        layers[0].open(true);
-        await vi.waitFor(() => expect(planet.addLayer).toHaveBeenCalledWith(layers[0]));
-        expect(warn).toHaveBeenCalledTimes(1);
+        await control.addFile(file("dem.tif"));
+
+        expect(control.layer).toBe(layers[0]);
+        expect(control.layer.name).toBe("__tif__dem.tif");
+    });
+
+    test("is required to create a layer or a terrain", async () => {
+        const { control } = await setup();
+
+        expect(() => control._createTiffLayer(file("dem.tif"))).toThrow("await this._loadGeoTiff()");
+        expect(() => control._createTiffTerrain(file("dem.tif"))).toThrow("await this._loadGeoTiff()");
+    });
+
+    test("not without a planet, the file is rejected", async () => {
+        const { DragAndDrop } = await import("../src/DragAndDrop");
+
+        await expect(new DragAndDrop().addFile(file("dem.tif"))).rejects.toThrow("add the control to a planet");
+        expect(geoTiff.loads).toBe(0);
     });
 });
 
@@ -152,6 +179,7 @@ describe("DragAndDrop removed while a GeoTIFF is being added", () => {
         let open;
         geoTiff.gate = new Promise((resolve) => (open = resolve));
         const { control, drop } = await setup();
+        control._addTiff = vi.fn();
 
         drop(file("dem.tif"));
         await vi.waitFor(() => expect(geoTiff.loads).toBe(1));
@@ -159,20 +187,38 @@ describe("DragAndDrop removed while a GeoTIFF is being added", () => {
         open();
         await settle();
 
-        expect(layers).toEqual([]);
+        expect(control._addTiff).not.toHaveBeenCalled();
         expect(warn).not.toHaveBeenCalled();
+    });
+
+    test.each(["_addTiff", "_addTiffTerrain"])("during the loading of the classes in %s", async (method) => {
+        let open;
+        geoTiff.gate = new Promise((resolve) => (open = resolve));
+        const { control } = await setup();
+
+        control[method](file("dem.tif"));
+        await vi.waitFor(() => expect(geoTiff.loads).toBe(1));
+        control.remove();
+        open();
+        await settle();
+
+        expect(layers).toEqual([]);
+        expect(terrains).toEqual([]);
     });
 
     test("while the layer opens", async () => {
         for (const isImagery of [true, false]) {
             layers.length = 0;
             const { control, planet, drop } = await setup();
+            const ask = vi.spyOn(control, "_askTiffType");
 
             drop(file("dem.tif"));
             await vi.waitFor(() => expect(layers.length).toBe(1));
             control.remove();
             layers[0].open(isImagery);
             await settle();
+
+            expect(ask).not.toHaveBeenCalled();
 
             expect(layers[0].remove).toHaveBeenCalledTimes(1);
             expect(planet.addLayer).not.toHaveBeenCalled();

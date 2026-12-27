@@ -2,10 +2,10 @@
 
 Drag and drop for [OpenGlobus](https://github.com/openglobus/openglobus): files dropped on the globe are added to it.
 
-- glb, gltf and obj models (with the mtl file dropped together) and images are placed at the drop point;
+- glb, gltf and obj models (with the mtl file dropped together) and images are placed at the drop point. A gltf has to be self-contained, with its buffers and images inside: the files it refers to are not taken from the drop, use a glb for such a model;
 - GeoTIFF rasters are placed by their georeference; a GeoTIFF that may hold heights asks whether to add it as a terrain or as a layer.
 
-The GeoTIFF code of the engine is loaded with the first dropped GeoTIFF, a bundler keeps it out of the entry file of the application. With `onDrop` it is not loaded at all.
+The GeoTIFF code of the engine is loaded with the first dropped GeoTIFF. Vite and Rollup keep it out of the entry file of the application, unless the application or another extension imports the GeoTIFF classes statically: with `layer.*`, with `import * as og` used as a value, or with `@openglobus/ext-geozarr`. With `onDrop` it is not loaded at all.
 
 ```sh
 npm install @openglobus/ext-drag-and-drop
@@ -24,6 +24,8 @@ Or at runtime:
 ```js
 await globe.extensions.load("https://cdn.jsdelivr.net/npm/@openglobus/ext-drag-and-drop@1.2.0/dist/index.js");
 ```
+
+`load` takes only the one-file build, in the installed package it is `@openglobus/ext-drag-and-drop/dist/index.js`.
 
 The control can be used without the extension, a dropped model is selected in the given entity editor:
 

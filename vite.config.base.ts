@@ -23,15 +23,14 @@ export function extensionConfig(pkg: {
         build: {
             lib: {
                 entry: "src/index.ts",
-                fileName: "index",
-                formats: ["es"]
+                fileName: "index"
             },
             rollupOptions: {
                 external: ["@openglobus/og"],
                 output: [
                     // globe.extensions.load imports it from a blob url, it can't import its own chunks
                     {codeSplitting: false},
-                    ...(lazy ? [{dir: "dist/lazy", chunkFileNames: "[name].js"}] : [])
+                    ...(lazy ? [{entryFileNames: "lazy/[name].js", chunkFileNames: "lazy/[name].js"}] : [])
                 ]
             }
         }

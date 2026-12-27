@@ -37,4 +37,18 @@ describe("DragAndDrop loading the glTF parser", () => {
         expect(Gltf.loadGltf).toHaveBeenCalledTimes(1);
         expect(control.geoObjectsLayer.getEntities().map((e) => e.name)).toEqual(["a", "b"]);
     });
+
+    test("a failure asks to reload the page", async () => {
+        vi.resetModules();
+        vi.doMock("../src/gltf.js", () => {
+            throw new Error("offline");
+        });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { DragAndDrop } = await import("../src/DragAndDrop");
+
+        await expect(new DragAndDrop().addFile(new File([], "a.glb"), new LonLat(1, 2))).rejects.toThrow(
+            "the glTF code is not loaded, reload the page"
+        );
+        warn.mockRestore();
+    });
 });

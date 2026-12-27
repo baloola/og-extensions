@@ -54,22 +54,29 @@ Use it for heavy code that is needed only after some user action. A small extens
 
     Don't write `await import("@openglobus/og")`: the application already has this module at the start, so nothing is split off.
 
-3. Add the `module` line to `exports` in `package.json`, before `import`. It turns on the lazy build:
+3. Add the `module` line to `exports` in `package.json`, before `import`. It turns on the lazy build. Export `./dist/index.js` too: a bundler takes the `module` file by the package name, so the one-file version needs its own path:
 
     ```json
-    "types": "./dist/index.d.ts",
-    "module": "./dist/lazy/index.js",
-    "import": "./dist/index.js"
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "module": "./dist/lazy/index.js",
+            "import": "./dist/index.js"
+        },
+        "./dist/index.js": "./dist/index.js"
+    }
     ```
 
 The build then makes two versions of the extension:
 
 | File | Used by |
 |---|---|
-| `dist/lazy/index.js` and the files next to it | Applications built with a bundler, e.g. Vite. The heavy code is loaded when needed |
+| `dist/lazy/index.js` and the files next to it | Applications built with a bundler. Vite and Rollup load the heavy code when needed, if nothing else in the application imports it statically |
 | `dist/index.js` | `globe.extensions.load(url)`. It takes only one file, so everything is inside |
 
 The control can be removed while the code is loading, so check it after `await import()`: `if (!this.renderer) return;`
+
+If the code is not loaded because of the network, don't load it again: show a warning that asks to reload the page.
 
 ## Release
 
